@@ -10,16 +10,22 @@ final class StageScene {
 
     private let holder = Entity()
     private let solid = ModelEntity()
+    private let diamondEdges = ModelEntity()
     private let camera = PerspectiveCamera()
     private let key = DirectionalLight()
     private let rim = DirectionalLight()
     private let studio = Entity()
 
+    private let textures = PatternTextures()
+    private var solidMeshes: [ToyShape: MeshResource] = [:]
+    /// The settings currently on screen.
+    private var shown: Settings?
+
     func load() async throws {
         camera.camera = PerspectiveCameraComponent(near: 0.1, far: 50, fieldOfViewInDegrees: 38)
 
-        key.light = DirectionalLightComponent(color: .white, intensity: 3000)
-        rim.light = DirectionalLightComponent(color: UIColor(hex: 0xFF6FD8), intensity: 1000)
+        key.light = DirectionalLightComponent(color: .white, intensity: 4200)
+        rim.light = DirectionalLightComponent(color: UIColor(hex: 0xFF6FD8), intensity: 1300)
         key.look(at: .zero, from: [2.5, 3.5, 4], relativeTo: nil)
         rim.look(at: .zero, from: [-4, -1, -3], relativeTo: nil)
 
@@ -27,20 +33,45 @@ final class StageScene {
         studio.components.set(ImageBasedLightComponent(source: .single(environment)))
         solid.components.set(ImageBasedLightReceiverComponent(imageBasedLight: studio))
 
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: UIColor(hex: 0x22B8B8))
-        material.roughness = 0.28
-        material.metallic = 0.0
-        solid.model = ModelComponent(mesh: .generateBox(size: 1.7), materials: [material])
+        for shape in ToyShape.allCases { solidMeshes[shape] = try SolidMeshes.make(shape) }
+        diamondEdges.model = ModelComponent(
+            mesh: try SolidMeshes.diamondEdges(),
+            materials: [UnlitMaterial(color: .black)]
+        )
 
+        solid.addChild(diamondEdges)
         holder.addChild(solid)
         for entity in [camera, key, rim, studio, holder] { root.addChild(entity) }
     }
 
     /// Runs once per rendered frame.
     func update(_ model: PlaygroundModel) {
+        if shown != model.settings {
+            show(model.settings)
+            shown = model.settings
+        }
         holder.orientation = model.pose.view
         camera.position.z = 7.4 / model.pose.zoom / min(1, aspect * 1.05)
+    }
+
+    // MARK: Applying the controls
+
+    private func show(_ settings: Settings) {
+        let look = FinishLook(settings.finish)
+        studio.components[ImageBasedLightComponent.self]?.intensityExponent = log2(look.studio)
+
+        var material = look.material(settings.finish)
+        let pattern = try? textures.texture(settings.texture)
+        if settings.texture == .hammered {
+            material.normal = .init(texture: pattern)
+            material.baseColor = .init(tint: UIColor(hex: settings.color))
+        } else {
+            material.baseColor = .init(tint: UIColor(hex: settings.color), texture: pattern)
+        }
+        if let mesh = solidMeshes[settings.shape] {
+            solid.model = ModelComponent(mesh: mesh, materials: [material])
+        }
+        diamondEdges.isEnabled = settings.shape == .diamond && settings.finish != .wireframe
     }
 }
 

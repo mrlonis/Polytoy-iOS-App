@@ -8,8 +8,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 StageView(model: model)
                     .frame(height: geometry.size.height * 0.46)
-                Palette.panel
-                    .ignoresSafeArea(edges: .bottom)
+                ControlPanel(model: model)
             }
         }
         .background(Palette.background)

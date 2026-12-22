@@ -19,6 +19,9 @@ struct StageView: View {
             updates = content.subscribe(to: SceneEvents.Update.self) { _ in
                 scene.update(model)
             }
+        } placeholder: {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width / max($0.size.height, 1) } action: {
             scene.aspect = Float($0)
@@ -27,6 +30,14 @@ struct StageView: View {
             Color.clear
                 .contentShape(.rect)
                 .gesture(FingerPan(fingers: 1) { model.pose.roll($0) })
+        }
+        .overlay(alignment: .topLeading) {
+            Text(model.settings.shape.name)
+                .font(.title2.bold())
+                .foregroundStyle(Palette.ink)
+                .padding(.leading, 18)
+                .padding(.top, 14)
+                .allowsHitTesting(false)
         }
         .background { StageBackground() }
     }
