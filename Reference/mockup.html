@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tesseract playground</title>
+<meta name="claude:search" content="An interactive 3D animation playground, a clickable prototype for an iOS app. Pick a cube, sphere, diamond, tetrahedron, torus or an animated 4D tesseract (hypercube), then change its color, finish, texture and motion, and drag to rotate it in 3D or 4D. Black stage with teal, red and magenta controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#050909;--panel:#0d1616;--line:#22393a;--ink:#eefafa;--soft:#9dbcbc;--teal:#22b8b8;--red:#ff2a35;--mag:#f747e6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Familjen Grotesk",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{height:100%;display:grid;grid-template-rows:minmax(0,46fr) minmax(0,54fr)}
+#stage{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 48%,#103030 0,#071111 48%,#030606 100%)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#stage canvas:active{cursor:grabbing}
+h1{position:absolute;left:18px;top:14px;margin:0;font-size:clamp(24px,3.6vw,44px);line-height:1.05;font-weight:700;pointer-events:none;z-index:1}
+#hint{position:absolute;left:18px;right:18px;bottom:12px;margin:0;color:var(--soft);font-size:15px;pointer-events:none;z-index:1}
+#acts{position:absolute;right:14px;top:12px;display:flex;gap:8px;z-index:2}
+#acts button{min-width:44px;height:44px;padding:0 14px;border-radius:22px;border:0;background:#1b2e2ee6;font-weight:600;cursor:pointer}
+#panel{background:var(--panel);overflow-y:auto;padding:6px 18px 28px}
+@media(min-width:680px){main{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(290px,340px)}#panel{padding-top:12px}}
+</style>
+<main>
+<section id="stage" aria-label="3D stage">
+  <h1 id="name">Tesseract</h1>
+  <div id="acts"><button id="play" aria-pressed="true">Pause</button><button id="mix">Surprise me</button></div>
+  <p id="hint">Loading the 3D engine…</p>
+</section>
+<style>
+fieldset{border:0;margin:20px 0 0;padding:0}fieldset:first-child{margin-top:8px}
+legend{padding:0 0 8px;font-weight:600;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{min-height:44px;padding:0 15px;border-radius:10px;border:0;background:#1a2a2a;cursor:pointer;font-weight:500}
+.row button[aria-pressed=true]{background:var(--teal);color:#021313;font-weight:700}
+#motion button[aria-pressed=true],#four button[aria-pressed=true]{background:var(--mag);color:#21001d}
+#color button{width:44px;padding:0;border-radius:50%;background:var(--c)}
+#color button[aria-pressed=true]{background:var(--c);box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--ink)}
+#color label{width:44px;height:44px;border-radius:50%;overflow:hidden;position:relative;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);cursor:pointer}
+#pick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#color label:focus-within{outline:3px solid var(--mag);outline-offset:2px}
+.sl{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;min-height:44px;color:var(--soft)}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);background:none}
+[hidden]{display:none!important}
+</style>
+<section id="panel" aria-label="Controls">
+  <fieldset><legend>Shape</legend><div class="row" id="shape"></div></fieldset>
+  <fieldset id="fourF"><legend>4D rotation</legend><div class="row" id="four"></div>
+    <label class="sl" for="depth">4D depth<input id="depth" type="range" min="2.35" max="6" step="0.05"></label>
+    <div class="row"><button id="faces" aria-pressed="true">Show faces</button></div></fieldset>
+  <fieldset><legend>Color</legend><div class="row" id="color"></div></fieldset>
+  <fieldset><legend>Finish</legend><div class="row" id="finish"></div></fieldset>
+  <fieldset><legend>Texture</legend><div class="row" id="tex"></div></fieldset>
+  <fieldset><legend>Motion (stack them)</legend><div class="row" id="motion"></div>
+    <label class="sl" for="speed">Speed<input id="speed" type="range" min="0.1" max="3" step="0.05"></label></fieldset>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), T=window.THREE;
+const SHAPES={tesseract:'Tesseract',cube:'Cube',sphere:'Sphere',diamond:'Diamond',tetra:'Tetrahedron',torus:'Torus'};
+const COLORS=[['#22b8b8','Teal'],['#ff2a35','Red'],['#f747e6','Magenta'],['#ffd23f','Yellow'],['#4d7cff','Blue'],['#f4f7f7','White']];
+const FINISH={matte:'Matte',plastic:'Plastic',metal:'Metal',glass:'Glass',wire:'Wireframe'};
+const TEX={none:'None',checker:'Checker',stripes:'Stripes',marble:'Marble',hammered:'Hammered'};
+const MOTION={spin:'Spin',tumble:'Tumble',bounce:'Bounce',breathe:'Breathe',light:'Orbit the light'};
+// Radians per second in each of the six planes a 4D object can turn in.
+const FOUR={inside:['Inside out',{xw:.7}],double:['Double',{xw:.6,yz:.6}],wild:['Wild',{xw:.55,yw:.37,zw:.23}],still:['Still',{}]};
+const AX={x:0,y:1,z:2,w:3};
+
+const base={shape:'tesseract',color:'#22b8b8',finish:'plastic',tex:'none',four:'inside',depth:3,faces:true,speed:1,motion:[]};
+let S={...base}, playing=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+try{const o=JSON.parse(localStorage.getItem('playground')||'{}');for(const k in base)if(k in o&&typeof o[k]===typeof base[k])S[k]=o[k];
+  if(!SHAPES[S.shape])S.shape='tesseract';if(!FOUR[S.four])S.four='inside';if(!FINISH[S.finish])S.finish='plastic';if(!TEX[S.tex])S.tex='none';if(!Array.isArray(S.motion))S.motion=[]}catch(e){}
+const save=()=>{try{localStorage.setItem('playground',JSON.stringify(S))}catch(e){}};
+
+if(!T){$('hint').textContent='The 3D engine could not load. Check the connection and reopen the page.'}
+else start();
+
+function start(){
+const stage=$('stage');let R;
+try{R=new T.WebGLRenderer({antialias:true,alpha:true})}catch(e){$('hint').textContent='This browser has 3D graphics (WebGL) switched off.';return}
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;stage.prepend(R.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,50);
+// A little studio of glowing panels, only used for reflections.
+{const e=new T.Scene();e.add(new T.Mesh(new T.BoxGeometry(20,20,20),new T.MeshBasicMaterial({color:0x0b1717,side:T.BackSide})));
+ for(const [x,y,z,w,h,c,i] of [[0,9,0,9,9,0xffffff,5],[-9,2,3,5,9,0x7fe8e8,3],[9,1,-3,4,9,0xff7ad9,2.5],[0,0,9,8,3,0xffffff,1.6]]){
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m)}
+ const g=new T.PMREMGenerator(R);scene.environment=g.fromScene(e,.03).texture}
+const key=new T.DirectionalLight(0xffffff,1.7),rim=new T.DirectionalLight(0xff6fd8,.6);key.position.set(2.5,3.5,4);rim.position.set(-4,-1,-3);scene.add(key,rim);
+
+const canvasTex=(fn,rep)=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,256);fn(g);
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;return t};
+const srgb=t=>(t.encoding=T.sRGBEncoding,t);
+const TX={
+ checker:srgb(canvasTex(g=>{g.fillStyle='#0a0a0a';for(let y=0;y<8;y++)for(let x=y%2;x<8;x+=2)g.fillRect(x*32,y*32,32,32)},1)),
+ stripes:srgb(canvasTex(g=>{g.fillStyle='#101010';for(let y=0;y<4;y++)g.fillRect(0,y*64,256,30)},1)),
+ marble:srgb(canvasTex(g=>{const d=g.getImageData(0,0,256,256),t=Math.PI*2/256;
+   for(let y=0;y<256;y++)for(let x=0;x<256;x++){const n=Math.sin(x*t*2+2*Math.sin(y*t*3)+1.3*Math.sin((x+y)*t*4)+.6*Math.sin((x*3-y*5)*t*2)),v=60+195*Math.pow(Math.abs(n),.45),i=(y*256+x)*4;d.data[i]=d.data[i+1]=d.data[i+2]=v}
+   g.putImageData(d,0,0)},1)),
+ hammered:canvasTex(g=>{let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+   for(let i=0;i<170;i++){const x=r()*256,y=r()*256,q=12+r()*16;for(const a of[-256,0,256])for(const b of[-256,0,256]){const h=g.createRadialGradient(x+a,y+b,0,x+a,y+b,q);h.addColorStop(0,'rgba(0,0,0,.6)');h.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=h;g.fillRect(x+a-q,y+b-q,q*2,q*2)}}},1)};
+
+const mat=new T.MeshStandardMaterial(),holder=new T.Group();scene.add(holder);
+const triUV=g=>{const n=g.attributes.position.count,u=new Float32Array(n*2);for(let i=0;i<n;i+=3)u.set([0,0,1,0,.5,1],i*2);g.setAttribute('uv',new T.BufferAttribute(u,2));return g};
+const solid={cube:()=>new T.BoxGeometry(1.7,1.7,1.7),sphere:()=>new T.SphereGeometry(1.2,64,40),
+ diamond:()=>triUV(new T.OctahedronGeometry(1.15)).scale(1,1.35,1),tetra:()=>triUV(new T.TetrahedronGeometry(1.5)),torus:()=>new T.TorusGeometry(.95,.4,40,96)};
+const mesh=new T.Mesh(new T.BufferGeometry(),mat),edges=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x000000}));
+mesh.add(edges);holder.add(mesh);
+
+// ---- The tesseract: 16 corners (every ±1 combination), 32 edges, 24 square faces ----
+const V=[...Array(16)].map((_,i)=>[0,1,2,3].map(b=>i>>b&1?1:-1)),E=[],F=[];
+for(let i=0;i<16;i++)for(let b=0;b<4;b++)if(!(i>>b&1))E.push([i,i|1<<b]);
+for(let a=0;a<4;a++)for(let b=a+1;b<4;b++)for(let i=0;i<16;i++)if(!(i>>a&1)&&!(i>>b&1))F.push([i,i|1<<a,i|1<<a|1<<b,i|1<<b]);
+const SIDES=10,tube=new T.BufferGeometry(),quad=new T.BufferGeometry();
+const attr=(g,k,n,s)=>{const a=new T.BufferAttribute(new Float32Array(n*s),s);a.setUsage(T.DynamicDrawUsage);g.setAttribute(k,a);return a.array};
+const tn=E.length*SIDES*2,tp=attr(tube,'position',tn,3),tnm=attr(tube,'normal',tn,3),tc=attr(tube,'color',tn,3);
+{const ix=[];E.forEach((_,e)=>{const o=e*SIDES*2;for(let s=0;s<SIDES;s++){const a=o+s*2,b=o+(s+1)%SIDES*2;ix.push(a,b,a+1,b,b+1,a+1)}});tube.setIndex(ix)}
+const qp=attr(quad,'position',96,3),qc=attr(quad,'color',96,3);
+{const ix=[],uv=new Float32Array(192);F.forEach((_,f)=>{const o=f*4;ix.push(o,o+1,o+2,o,o+2,o+3);uv.set([0,0,1,0,1,1,0,1],f*8)});quad.setIndex(ix);quad.setAttribute('uv',new T.BufferAttribute(uv,2))}
+const tubeMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),ballMat=new T.MeshStandardMaterial();
+const faceMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
+const tubes=new T.Mesh(tube,tubeMat),quads=new T.Mesh(quad,faceMat),balls=new T.InstancedMesh(new T.SphereGeometry(1,20,14),ballMat,16),tess=new T.Group();
+for(const m of[tubes,quads,balls])m.frustumCulled=false;
+tess.add(tubes,balls,quads);holder.add(tess);
+
+const I4=()=>[0,1,2,3].map(i=>[0,1,2,3].map(j=>+(i===j)));
+const mul=(A,B)=>A.map(r=>[0,1,2,3].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]+r[3]*B[3][j]));
+const plane=(a,b,t)=>{const m=I4(),c=Math.cos(t),s=Math.sin(t);m[a][a]=m[b][b]=c;m[a][b]=-s;m[b][a]=s;return m};
+// The rolling ball, one dimension up: turn in the plane made by the drag direction n and the w axis.
+const roll4=(n,t)=>{const c=Math.cos(t)-1,s=Math.sin(t),m=I4();for(let i=0;i<3;i++){for(let j=0;j<3;j++)m[i][j]+=c*n[i]*n[j];m[i][3]=s*n[i];m[3][i]=-s*n[i]}m[3][3]=c+1;return m};
+let drag4=I4(),ang={},near=new T.Color(),far=new T.Color();
+const A=new T.Vector3(),B=new T.Vector3(),D=new T.Vector3(),U=new T.Vector3(),W=new T.Vector3(),M=new T.Matrix4(),C=new T.Color();
+function buildTess(){
+  let m=I4();for(const p in ang)m=mul(m,plane(AX[p[0]],AX[p[1]],ang[p]));m=mul(drag4,m);
+  const d=S.depth,fit=1.95*Math.sqrt(d*d-4)/(2*d);
+  const P=V.map((v,i)=>{const q=m.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]+r[3]*v[3]),k=d/(d-q[3])*fit; // divide by distance in w, just like 3D perspective divides by z
+    const c=new T.Color().lerpColors(far,near,T.MathUtils.clamp(q[3]/2.6+.5,0,1));balls.setMatrixAt(i,M.makeScale(k*.085,k*.085,k*.085).setPosition(q[0]*k,q[1]*k,q[2]*k));balls.setColorAt(i,c);
+    return{x:q[0]*k,y:q[1]*k,z:q[2]*k,r:k*.05,c}});
+  balls.instanceMatrix.needsUpdate=balls.instanceColor.needsUpdate=true;
+  E.forEach(([a,b],e)=>{const p=P[a],q=P[b];D.set(q.x-p.x,q.y-p.y,q.z-p.z).normalize();U.set(Math.abs(D.y)<.9?0:1,Math.abs(D.y)<.9?1:0,0).cross(D).normalize();W.crossVectors(D,U);
+    for(let s=0;s<SIDES;s++){const t=s/SIDES*Math.PI*2,c=Math.cos(t),n=Math.sin(t),x=U.x*c+W.x*n,y=U.y*c+W.y*n,z=U.z*c+W.z*n;
+      [p,q].forEach((v,h)=>{const o=(e*SIDES*2+s*2+h)*3;tp[o]=v.x+x*v.r;tp[o+1]=v.y+y*v.r;tp[o+2]=v.z+z*v.r;tnm[o]=x;tnm[o+1]=y;tnm[o+2]=z;tc[o]=v.c.r;tc[o+1]=v.c.g;tc[o+2]=v.c.b})}});
+  F.forEach((f,i)=>f.forEach((v,j)=>{const o=(i*4+j)*3,p=P[v];qp[o]=p.x;qp[o+1]=p.y;qp[o+2]=p.z;qc[o]=p.c.r;qc[o+1]=p.c.g;qc[o+2]=p.c.b}));
+  for(const g of[tube,quad])for(const k in g.attributes)if(k!=='uv')g.attributes[k].needsUpdate=true;
+}
+
+// ---- Applying the controls ----
+let made='';
+function look(){
+  const t=S.shape==='tesseract',f=S.finish;mesh.visible=!t;tess.visible=t;$('fourF').hidden=!t;$('name').textContent=SHAPES[S.shape];
+  if(!t&&made!==S.shape){mesh.geometry.dispose();mesh.geometry=solid[S.shape]();edges.geometry.dispose();edges.geometry=new T.EdgesGeometry(mesh.geometry,30);made=S.shape}
+  edges.visible=S.shape==='diamond'&&f!=='wire';
+  const p={matte:[.95,0,1,.35],plastic:[.28,0,1,1],metal:[.18,1,1,1.5],glass:[.04,.1,.34,2.4],wire:[.5,0,1,1]}[f];
+  for(const m of[mat,tubeMat,ballMat]){m.roughness=p[0];m.metalness=p[1];m.opacity=p[2];m.transparent=p[2]<1;m.envMapIntensity=p[3];m.wireframe=f==='wire';m.needsUpdate=true}
+  mat.side=f==='glass'?T.DoubleSide:T.FrontSide;mat.depthWrite=f!=='glass';
+  mat.color.set(S.color).convertSRGBToLinear();
+  const h=S.tex==='hammered';mat.map=S.tex==='none'||h?null:TX[S.tex];mat.bumpMap=h?TX.hammered:null;mat.bumpScale=.05;
+  faceMat.map=S.tex==='none'?null:TX[S.tex];faceMat.opacity=S.tex==='none'?.09:.2;faceMat.needsUpdate=true;quads.visible=S.faces;
+  // Near in w is the chosen color; far in w shifts round the color wheel, so you can see the fourth direction.
+  near.set(S.color);const o={};near.getHSL(o);far.setHSL((o.h+.36)%1,Math.max(o.s,.75),.5);near.convertSRGBToLinear();far.convertSRGBToLinear();
+  $('hint').textContent=t?(matchMedia('(pointer:coarse)').matches?'Drag to turn it in 3D. Two fingers roll it through 4D.':'Drag to turn it in 3D. Shift-drag rolls it through 4D.'):'Drag to turn it. Scroll or pinch to zoom.';
+  save();
+}
+const group=(id,map,k,multi)=>{const el=$(id);el.innerHTML=Object.entries(map).map(([v,n])=>`<button data-v="${v}">${Array.isArray(n)?n[0]:n}</button>`).join('');
+  el.addEventListener('click',e=>{const v=e.target.dataset.v;if(!v)return;if(multi)S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];else S[k]=v;sync()})};
+group('shape',SHAPES,'shape');group('finish',FINISH,'finish');group('tex',TEX,'tex');group('motion',MOTION,'motion',true);group('four',FOUR,'four');
+$('color').innerHTML=COLORS.map(([c,n])=>`<button data-c="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('')+'<label><input id="pick" type="color" aria-label="Any color"></label>';
+$('color').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){S.color=c;sync()}});
+$('pick').addEventListener('input',e=>{S.color=e.target.value;sync()});
+for(const k of['depth','speed'])$(k).addEventListener('input',e=>{S[k]=+e.target.value;save()});
+$('faces').onclick=()=>{S.faces=!S.faces;sync()};
+$('play').onclick=()=>{playing=!playing;sync()};
+$('mix').onclick=()=>{const r=o=>{const k=Object.keys(o);return k[Math.random()*k.length|0]};S.shape=r(SHAPES);S.color=COLORS[Math.random()*COLORS.length|0][0];S.finish=r(FINISH);S.tex=r(TEX);S.four=r({inside:1,double:1,wild:1});S.motion=Object.keys(MOTION).filter(()=>Math.random()<.4);playing=true;sync()};
+function sync(){for(const[id,k]of[['shape','shape'],['finish','finish'],['tex','tex'],['four','four'],['motion','motion']])for(const b of $(id).children)b.setAttribute('aria-pressed',Array.isArray(S[k])?S[k].includes(b.dataset.v):S[k]===b.dataset.v);
+  for(const b of $('color').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.c===S.color);
+  $('pick').value=S.color;$('depth').value=S.depth;$('speed').value=S.speed;$('faces').setAttribute('aria-pressed',S.faces);$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',playing);look()}
+
+// ---- Touch: the 2018 rolling ball, with real vectors this time ----
+const Q=new T.Quaternion(),view=new T.Quaternion().setFromEuler(new T.Euler(.38,.52,0)),pts=new Map();let zoom=1,pinch=0;const cv=R.domElement;
+const roll=(dx,dy,four)=>{const r=Math.hypot(dx,dy);if(!r)return;const t=r/150;
+  if(four&&S.shape==='tesseract'){A.set(dx/r,-dy/r,0).applyQuaternion(Q.copy(view).invert());drag4=mul(roll4([A.x,A.y,A.z],t),drag4)}
+  else view.premultiply(Q.setFromAxisAngle(A.set(dy/r,dx/r,0),t)).normalize()};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);pinch=0});
+cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1],n=pts.size;p[0]=e.clientX;p[1]=e.clientY;
+  if(n===2){const[a,b]=[...pts.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=T.MathUtils.clamp(zoom*l/pinch,.5,2.2);pinch=l}
+  roll(dx/n,dy/n,e.shiftKey||n>1)});
+for(const k of['pointerup','pointercancel'])cv.addEventListener(k,e=>{pts.delete(e.pointerId);pinch=0});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.001),.5,2.2)},{passive:false});
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+
+let clock=0,spin=0,tum=0;const e1=new T.Euler();
+function frame(dt){
+  const d=playing?dt*S.speed:0,on=k=>S.motion.includes(k);clock+=d;
+  if(S.shape==='tesseract'){for(const p in FOUR[S.four][1])ang[p]=(ang[p]||0)+FOUR[S.four][1][p]*d;buildTess()}
+  if(on('spin'))spin+=d*.9;if(on('tumble'))tum+=d*.7;
+  holder.quaternion.copy(view).multiply(Q.setFromEuler(e1.set(tum,spin,tum*.6)));
+  holder.position.y=on('bounce')?Math.abs(Math.sin(clock*2.6))*.7-.35:0;holder.scale.setScalar(on('breathe')?1+.16*Math.sin(clock*2):1);
+  const l=on('light')?clock*1.4:0;key.position.set(2.5*Math.cos(l)+4*Math.sin(l),3.5,4*Math.cos(l)-2.5*Math.sin(l));
+  cam.position.z=7.4/zoom/Math.min(1,cam.aspect*1.05);R.render(scene,cam);
+}
+sync();
+let last=0;const loop=t=>{const dt=Math.min((t-last)/1000,.05);last=t;frame(dt);if(!window.__hold)requestAnimationFrame(loop)};requestAnimationFrame(loop);
+window.playground={S,sync,frame,roll,play:v=>{playing=v}};
+}
+}
+</script>
+</body>
+</html>
