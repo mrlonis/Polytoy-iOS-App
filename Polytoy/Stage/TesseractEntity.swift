@@ -14,7 +14,6 @@ final class TesseractEntity {
 
     private let gradient: TextureResource
     private let gradientSampler: MaterialParameters.Texture.Sampler
-    private let glow: UnlitMaterial.Program
     private var shownColor: Int?
     private var drawn: (rotation: simd_float4x4, depth: Float, hasPattern: Bool)?
 
@@ -31,10 +30,6 @@ final class TesseractEntity {
         clamped.sAddressMode = .clampToEdge
         clamped.tAddressMode = .clampToEdge
         gradientSampler = .init(clamped)
-
-        var glowing = UnlitMaterial.Program.Descriptor()
-        glowing.blendMode = .add
-        glow = await UnlitMaterial.Program(descriptor: glowing)
 
         // See-through parts are drawn in a fixed order, so they don't flicker as they turn.
         let group = ModelSortGroup()
@@ -61,8 +56,9 @@ final class TesseractEntity {
         tubes.entity.model?.materials = [solid]
         balls.entity.model?.materials = [solid]
 
-        // Faces glow faintly, adding light to whatever is behind them.
-        var film = UnlitMaterial(program: glow)
+        // The mockup adds the faces' light to what is behind them. Plain blending looks the same at
+        // this opacity and needs no custom material program.
+        var film = UnlitMaterial()
         film.color = pattern.map { .init(tint: UIColor(hex: settings.color), texture: $0) }
             ?? .init(tint: .white, texture: depthColors)
         film.blending = .transparent(opacity: pattern == nil ? 0.045 : 0.09)

@@ -34,6 +34,9 @@ struct StageView: View {
                 ? "Drag to turn it in 3D. Two fingers roll it through 4D."
                 : "Drag to turn it. Pinch to zoom.")
                 .font(.subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Any larger and it covers the object.
                 .foregroundStyle(Palette.soft)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 12)

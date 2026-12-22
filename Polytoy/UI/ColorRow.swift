@@ -7,7 +7,7 @@ struct ColorRow: View {
     @State private var taps = 0
 
     var body: some View {
-        FlowLayout {
+        FlowLayout(spacing: 5) { // Fits all seven on one row, even on the narrowest iPhone.
             ForEach(Swatch.allCases, id: \.self) { swatch in
                 let isOn = swatch.hex == color
                 Button {
