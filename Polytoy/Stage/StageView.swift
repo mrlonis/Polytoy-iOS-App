@@ -33,7 +33,9 @@ struct StageView: View {
         }
         .overlay(alignment: .top) { StageHeader(model: model) }
         .overlay(alignment: .bottomLeading) {
-            Text("Drag to turn it. Pinch to zoom.")
+            Text(model.settings.shape == .tesseract
+                ? "Drag to turn it in 3D. Two fingers roll it through 4D."
+                : "Drag to turn it. Pinch to zoom.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
                 .padding(.horizontal, 18)

@@ -12,6 +12,10 @@ nonisolated struct Pose {
         didSet { zoom = min(max(zoom, Self.zoomRange.lowerBound), Self.zoomRange.upperBound) }
     }
 
+    /// How the tesseract has been rolled through 4D by hand.
+    private var hand4D = matrix_identity_float4x4
+    private var planeAngles: [Tesseract.Plane: Double] = [:]
+
     private var clock = 0.0
     private var spin = 0.0
     private var tumble = 0.0
@@ -22,6 +26,9 @@ nonisolated struct Pose {
         clock += step
         if settings.motions.contains(.spin) { spin += step * 0.9 }
         if settings.motions.contains(.tumble) { tumble += step * 0.7 }
+        if settings.shape == .tesseract {
+            for (plane, rate) in settings.turning.rates { planeAngles[plane, default: 0] += rate * step }
+        }
     }
 
     /// The hand-turned view with spin and tumble added on top.
@@ -30,6 +37,14 @@ nonisolated struct Pose {
             * simd_quatf(angle: Float(tumble), axis: [1, 0, 0])
             * simd_quatf(angle: Float(spin), axis: [0, 1, 0])
             * simd_quatf(angle: Float(tumble * 0.6), axis: [0, 0, 1])
+    }
+
+    /// The automatic 4D rotation with the hand-made one added on top.
+    var rotation4D: simd_float4x4 {
+        Tesseract.Plane.allCases.reduce(hand4D) { rotation, plane in
+            let angle = planeAngles[plane, default: 0].truncatingRemainder(dividingBy: 2 * .pi)
+            return rotation * Tesseract.rotation(in: plane, by: Float(angle))
+        }
     }
 
     func height(_ settings: Settings) -> Float {
@@ -52,5 +67,13 @@ nonisolated struct Pose {
         guard distance > 0 else { return }
         let axis = SIMD3(drag.y, drag.x, 0) / distance
         view = (simd_quatf(angle: distance / 150, axis: axis) * view).normalized
+    }
+    /// Rolls the tesseract in the plane made by the drag direction and the w axis.
+    mutating func roll4D(_ drag: SIMD2<Float>) {
+        let distance = length(drag)
+        guard distance > 0 else { return }
+        // The drag happens on screen, so turn it into the object's own directions first.
+        let direction = orientation.inverse.act(SIMD3(drag.x, -drag.y, 0) / distance)
+        hand4D = Tesseract.orthonormalized(Tesseract.roll(toward: direction, by: distance / 150) * hand4D)
     }
 }

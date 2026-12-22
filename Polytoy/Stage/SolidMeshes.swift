@@ -3,8 +3,10 @@ import simd
 
 /// The ordinary 3D shapes, at the mockup's sizes.
 enum SolidMeshes {
-    static func make(_ shape: ToyShape) throws -> MeshResource {
+    /// Returns nil for the tesseract, which is redrawn every frame by `TesseractEntity`.
+    static func make(_ shape: ToyShape) throws -> MeshResource? {
         switch shape {
+        case .tesseract: nil
         case .cube: .generateBox(size: 1.7)
         case .sphere: .generateSphere(radius: 1.2)
         case .diamond: try flatShaded(diamondFaces)

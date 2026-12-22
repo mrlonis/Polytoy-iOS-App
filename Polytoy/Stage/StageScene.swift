@@ -17,6 +17,7 @@ final class StageScene {
     private let studio = Entity()
 
     private let textures = PatternTextures()
+    private var tesseract: TesseractEntity?
     private var solidMeshes: [ToyShape: MeshResource] = [:]
     /// The settings currently on screen.
     private var shown: Settings?
@@ -40,6 +41,10 @@ final class StageScene {
 
         solid.addChild(diamondEdges)
         holder.addChild(solid)
+
+        let tesseract = try await TesseractEntity(studio: studio)
+        holder.addChild(tesseract.root)
+        self.tesseract = tesseract
         for entity in [camera, key, rim, studio, holder] { root.addChild(entity) }
     }
 
@@ -51,6 +56,13 @@ final class StageScene {
             shown = model.settings
         }
         let pose = model.pose
+        if model.settings.shape == .tesseract {
+            tesseract?.update(
+                rotation: pose.rotation4D,
+                depth: Float(model.settings.depth),
+                hasPattern: model.settings.texture != .none
+            )
+        }
         holder.orientation = pose.orientation
         holder.position.y = pose.height(model.settings)
         holder.scale = .init(repeating: pose.scale(model.settings))
@@ -65,13 +77,27 @@ final class StageScene {
         let look = FinishLook(settings.finish)
         studio.components[ImageBasedLightComponent.self]?.intensityExponent = log2(look.studio)
 
-        var material = look.material(settings.finish)
-        let pattern = try? textures.texture(settings.texture)
-        if settings.texture == .hammered {
-            material.normal = .init(texture: pattern)
-            material.baseColor = .init(tint: UIColor(hex: settings.color))
+        let material = look.material(settings.finish)
+        let pattern = try? textures.pattern(settings.texture)
+        solid.isEnabled = settings.shape != .tesseract
+        tesseract?.root.isEnabled = settings.shape == .tesseract
+        if settings.shape == .tesseract {
+            tesseract?.show(settings, material: material, pattern: pattern)
         } else {
-            material.baseColor = .init(tint: UIColor(hex: settings.color), texture: pattern)
+            showSolid(settings, material: material, pattern: pattern)
+        }
+    }
+
+    private func showSolid(
+        _ settings: Settings, material: PhysicallyBasedMaterial, pattern: MaterialParameters.Texture?
+    ) {
+        var material = material
+        let color = UIColor(hex: settings.color)
+        if settings.texture == .hammered {
+            material.normal = .init(texture: try? textures.hammeredBumps())
+            material.baseColor = .init(tint: color)
+        } else {
+            material.baseColor = .init(tint: color, texture: pattern)
         }
         if let mesh = solidMeshes[settings.shape] {
             solid.model = ModelComponent(mesh: mesh, materials: [material])

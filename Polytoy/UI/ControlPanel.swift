@@ -15,6 +15,25 @@ struct ControlPanel: View {
                         }
                     }
                 }
+                if model.settings.shape == .tesseract {
+                    section("4D rotation") {
+                        FlowLayout {
+                            ForEach(Turning.allCases, id: \.self) { turning in
+                                Chip(
+                                    title: turning.name,
+                                    isOn: model.settings.turning == turning,
+                                    style: .magenta
+                                ) {
+                                    model.settings.turning = turning
+                                }
+                            }
+                        }
+                        SliderRow(title: "4D depth", value: $model.settings.depth, range: Settings.depthRange)
+                        Chip(title: "Show faces", isOn: model.settings.showsFaces) {
+                            model.settings.showsFaces.toggle()
+                        }
+                    }
+                }
                 section("Color") {
                     ColorRow(color: $model.settings.color)
                 }

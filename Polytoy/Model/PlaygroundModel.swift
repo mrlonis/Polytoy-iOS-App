@@ -24,6 +24,7 @@ final class PlaygroundModel {
         settings.color = Swatch.allCases.randomElement()!.hex
         settings.finish = .allCases.randomElement()!
         settings.texture = .allCases.randomElement()!
+        settings.turning = [.insideOut, .double, .wild].randomElement()!
         settings.motions = Set(Motion.allCases.filter { _ in Double.random(in: 0..<1) < 0.4 })
         isPlaying = true
     }

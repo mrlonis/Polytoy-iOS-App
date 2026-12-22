@@ -8,25 +8,39 @@ import simd
 @MainActor
 final class PatternTextures {
     private static let size = 512
-    private var cache: [Texture: MaterialParameters.Texture] = [:]
+    private var patterns: [Texture: MaterialParameters.Texture] = [:]
+    private var bumps: MaterialParameters.Texture?
 
-    /// A gray pattern to be tinted with the chosen color, or the bumps of `.hammered`.
-    func texture(_ kind: Texture) throws -> MaterialParameters.Texture? {
-        if kind == .none { return nil }
-        if let ready = cache[kind] { return ready }
+    /// A gray pattern, to be tinted with the chosen color.
+    func pattern(_ kind: Texture) throws -> MaterialParameters.Texture? {
+        if let ready = patterns[kind] { return ready }
         let image: CGImage?
         switch kind {
-        case .none: image = nil
+        case .none: return nil
         case .checker: image = Self.draw(Self.checker)
         case .stripes: image = Self.draw(Self.stripes)
         case .marble: image = Self.draw(Self.marble)
-        case .hammered: image = Self.normalMap(from: Self.hammeredHeights())
+        case .hammered: image = Self.grayImage(Self.hammeredHeights())
         }
-        guard let image else { throw CocoaError(.featureUnsupported) }
-        let resource = try TextureResource(image: image, options: .init(semantic: kind == .hammered ? .normal : .color))
-        let texture = MaterialParameters.Texture(resource, sampler: Self.sampler)
-        cache[kind] = texture
+        let texture = try Self.texture(from: image, semantic: .color)
+        patterns[kind] = texture
         return texture
+    }
+
+    /// The dents of the hammered texture, as a normal map.
+    func hammeredBumps() throws -> MaterialParameters.Texture {
+        if let bumps { return bumps }
+        let texture = try Self.texture(from: Self.normalMap(from: Self.hammeredHeights()), semantic: .normal)
+        bumps = texture
+        return texture
+    }
+
+    private static func texture(
+        from image: CGImage?, semantic: TextureResource.Semantic
+    ) throws -> MaterialParameters.Texture {
+        guard let image else { throw CocoaError(.featureUnsupported) }
+        let resource = try TextureResource(image: image, options: .init(semantic: semantic))
+        return MaterialParameters.Texture(resource, sampler: sampler)
     }
 
     private static let sampler: MaterialParameters.Texture.Sampler = {
@@ -58,15 +72,16 @@ final class PatternTextures {
 
     private static func draw(_ pattern: (Float, Float) -> Float) -> CGImage? {
         let scale = 256 / Float(size)
-        var pixels: [SIMD4<UInt8>] = []
-        pixels.reserveCapacity(size * size)
-        for y in 0..<size {
-            for x in 0..<size {
-                let gray = UInt8(pattern(Float(x) * scale, Float(y) * scale) * 255)
-                pixels.append([gray, gray, gray, 255])
-            }
-        }
-        return image(from: pixels)
+        return grayImage((0..<size * size).map { index in
+            pattern(Float(index % size) * scale, Float(index / size) * scale)
+        })
+    }
+
+    private static func grayImage(_ brightness: [Float]) -> CGImage? {
+        image(from: brightness.map { value in
+            let gray = UInt8(value * 255)
+            return [gray, gray, gray, 255]
+        })
     }
 
     // MARK: Hammered
@@ -115,12 +130,19 @@ final class PatternTextures {
     }
 
     private static func image(from pixels: [SIMD4<UInt8>]) -> CGImage? {
+        CGImage.make(pixels: pixels, width: size, height: size)
+    }
+}
+
+nonisolated extension CGImage {
+    /// An opaque sRGB image from red, green, blue, unused bytes.
+    static func make(pixels: [SIMD4<UInt8>], width: Int, height: Int) -> CGImage? {
         let data = pixels.withUnsafeBytes { Data($0) }
         guard let provider = CGDataProvider(data: data as CFData),
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGImage(
-            width: size, height: size,
-            bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
+            width: width, height: height,
+            bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
             space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
             provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
         )

@@ -7,6 +7,9 @@ import Foundation
 ///
 /// - `-shape`, `-finish`, `-texture`: a case name such as `torus`, `metal` or `marble`
 /// - `-color`: a swatch name such as `red`, or six hex digits
+/// - `-turning`: the 4D rotation, `insideOut`, `double`, `wild` or `still`
+/// - `-depth`: the 4D depth, a number
+/// - `-nofaces`: hide the tesseract's faces
 /// - `-motion`: names separated by commas, such as `spin,bounce,light`
 /// - `-speed`: a number
 /// - `-paused`: start paused
@@ -14,7 +17,9 @@ import Foundation
 ///
 /// A launch that uses any of these starts from the defaults and never touches saved settings.
 struct LaunchOptions {
-    private static let flags = ["shape", "color", "finish", "texture", "motion", "speed", "paused", "time"]
+    private static let flags = [
+        "shape", "color", "finish", "texture", "turning", "depth", "nofaces", "motion", "speed", "paused", "time",
+    ]
     private var values: [String: String] = [:]
 
     /// Returns nil when none of the flags are present.
@@ -35,6 +40,9 @@ struct LaunchOptions {
         settings.color = choice("color").map { (swatch: Swatch) in swatch.hex }
             ?? values["color"].flatMap { Int($0, radix: 16) }
             ?? settings.color
+        settings.turning = choice("turning") ?? settings.turning
+        settings.depth = values["depth"].flatMap(Double.init) ?? settings.depth
+        settings.showsFaces = values["nofaces"] == nil
         settings.motions = Set((values["motion"] ?? "").split(separator: ",").compactMap { Motion(rawValue: String($0)) })
         settings.speed = values["speed"].flatMap(Double.init) ?? settings.speed
 
