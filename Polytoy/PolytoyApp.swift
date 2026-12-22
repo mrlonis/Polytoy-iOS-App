@@ -1,17 +1,12 @@
-//
-//  PolytoyApp.swift
-//  Polytoy
-//
-//  Created by Matthew Lonis on 12/22/26.
-//
-
 import SwiftUI
 
 @main
 struct PolytoyApp: App {
+    @State private var model = PlaygroundModel()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(model: model)
         }
     }
 }

@@ -1,24 +1,21 @@
-//
-//  ContentView.swift
-//  Polytoy
-//
-//  Created by Matthew Lonis on 12/22/26.
-//
-
 import SwiftUI
 
 struct ContentView: View {
+    let model: PlaygroundModel
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                StageView(model: model)
+                    .frame(height: geometry.size.height * 0.46)
+                Palette.panel
+                    .ignoresSafeArea(edges: .bottom)
+            }
         }
-        .padding()
+        .background(Palette.background)
     }
 }
 
 #Preview {
-    ContentView()
+    ContentView(model: PlaygroundModel())
 }
