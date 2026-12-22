@@ -6,6 +6,7 @@ struct StageView: View {
 
     @State private var scene = StageScene()
     @State private var updates: EventSubscription?
+    @State private var twoFingers = TwoFingerGuard()
 
     var body: some View {
         RealityView { content in
@@ -26,11 +27,7 @@ struct StageView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width / max($0.size.height, 1) } action: {
             scene.aspect = Float($0)
         }
-        .overlay {
-            Color.clear
-                .contentShape(.rect)
-                .gesture(FingerPan(fingers: 1) { model.pose.roll($0) })
-        }
+        .overlay { touchSurface }
         .overlay(alignment: .top) { StageHeader(model: model) }
         .overlay(alignment: .bottomLeading) {
             Text(model.settings.shape == .tesseract
@@ -41,8 +38,34 @@ struct StageView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 12)
                 .allowsHitTesting(false)
+                .accessibilityHidden(true) // VoiceOver gets the actions on the stage instead.
         }
         .background { StageBackground() }
+    }
+
+    private var touchSurface: some View {
+        Color.clear
+            .contentShape(.rect)
+            .gesture(FingerPan(fingers: 1, twoFingers: twoFingers) { model.pose.roll($0) })
+            .gesture(FingerPan(fingers: 2, twoFingers: twoFingers) { drag in
+                if model.settings.shape == .tesseract { model.pose.roll4D(drag) }
+            })
+            .gesture(Pinch(twoFingers: twoFingers) { model.pose.zoom *= $0 })
+            .accessibilityElement()
+            .accessibilityLabel("3D stage")
+            .accessibilityValue("\(model.settings.shape.name), \(model.isPlaying ? "playing" : "paused")")
+            .accessibilityAddTraits(.isImage)
+            .accessibilityActions {
+                Button("Turn left") { model.pose.roll([-75, 0]) }
+                Button("Turn right") { model.pose.roll([75, 0]) }
+                Button("Turn up") { model.pose.roll([0, -75]) }
+                Button("Turn down") { model.pose.roll([0, 75]) }
+                if model.settings.shape == .tesseract {
+                    Button("Roll through 4D") { model.pose.roll4D([75, 0]) }
+                }
+                Button("Zoom in") { model.pose.zoom *= 1.25 }
+                Button("Zoom out") { model.pose.zoom /= 1.25 }
+            }
     }
 }
 

@@ -5,11 +5,23 @@ import UIKit
 /// The one model behind the whole app.
 @Observable
 final class PlaygroundModel {
-    var settings: Settings
+    var settings: Settings {
+        didSet { if let store { settings.save(to: store) } }
+    }
     var isPlaying: Bool
     @ObservationIgnored var pose = Pose()
+    @ObservationIgnored private let store: UserDefaults?
 
-    init(settings: Settings = Settings(), isPlaying: Bool = !UIAccessibility.isReduceMotionEnabled) {
+    /// Remembers settings in `store` between launches.
+    init(store: UserDefaults) {
+        self.store = store
+        settings = .load(from: store)
+        isPlaying = !UIAccessibility.isReduceMotionEnabled
+    }
+
+    /// A model that saves nothing, for previews, tests and debug launches.
+    init(settings: Settings = Settings(), isPlaying: Bool = true) {
+        store = nil
         self.settings = settings
         self.isPlaying = isPlaying
     }
@@ -36,6 +48,6 @@ final class PlaygroundModel {
             return options.makeModel()
         }
         #endif
-        return PlaygroundModel()
+        return PlaygroundModel(store: .standard)
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Every choice in the control panel.
-nonisolated struct Settings: Equatable {
+/// Every choice in the control panel. This is what gets saved between launches.
+nonisolated struct Settings: Equatable, Codable {
     var shape = ToyShape.tesseract
     /// 0xRRGGBB, in sRGB.
     var color = Swatch.teal.hex
@@ -17,6 +17,40 @@ nonisolated struct Settings: Equatable {
     /// Must stay above 2, the distance from the tesseract's center to its corners.
     static let depthRange = 2.35...6.0
     static let speedRange = 0.1...3.0
+}
+
+nonisolated extension Settings {
+    /// Reads each choice on its own, so one that is missing or damaged falls back without losing the rest.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, into value: inout Value) {
+            if let found = try? saved.decode(Value.self, forKey: key) { value = found }
+        }
+        read(.shape, into: &shape)
+        read(.color, into: &color)
+        read(.finish, into: &finish)
+        read(.texture, into: &texture)
+        read(.turning, into: &turning)
+        read(.depth, into: &depth)
+        read(.showsFaces, into: &showsFaces)
+        read(.motions, into: &motions)
+        read(.speed, into: &speed)
+        color &= 0xFFFFFF
+        depth = min(max(depth, Self.depthRange.lowerBound), Self.depthRange.upperBound)
+        speed = min(max(speed, Self.speedRange.lowerBound), Self.speedRange.upperBound)
+    }
+
+    private static let key = "settings"
+
+    static func load(from store: UserDefaults) -> Settings {
+        guard let data = store.data(forKey: key) else { return Settings() }
+        return (try? JSONDecoder().decode(Settings.self, from: data)) ?? Settings()
+    }
+
+    func save(to store: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { store.set(data, forKey: Self.key) }
+    }
 }
 
 nonisolated enum ToyShape: String, CaseIterable, Codable {
