@@ -7,10 +7,14 @@ import Foundation
 ///
 /// - `-shape`, `-finish`, `-texture`: a case name such as `torus`, `metal` or `marble`
 /// - `-color`: a swatch name such as `red`, or six hex digits
+/// - `-motion`: names separated by commas, such as `spin,bounce,light`
+/// - `-speed`: a number
+/// - `-paused`: start paused
+/// - `-time`: jump this many seconds into the animation and hold there
 ///
 /// A launch that uses any of these starts from the defaults and never touches saved settings.
 struct LaunchOptions {
-    private static let flags = ["shape", "color", "finish", "texture"]
+    private static let flags = ["shape", "color", "finish", "texture", "motion", "speed", "paused", "time"]
     private var values: [String: String] = [:]
 
     /// Returns nil when none of the flags are present.
@@ -31,7 +35,13 @@ struct LaunchOptions {
         settings.color = choice("color").map { (swatch: Swatch) in swatch.hex }
             ?? values["color"].flatMap { Int($0, radix: 16) }
             ?? settings.color
-        return PlaygroundModel(settings: settings)
+        settings.motions = Set((values["motion"] ?? "").split(separator: ",").compactMap { Motion(rawValue: String($0)) })
+        settings.speed = values["speed"].flatMap(Double.init) ?? settings.speed
+
+        let time = values["time"].flatMap(Double.init)
+        let model = PlaygroundModel(settings: settings, isPlaying: values["paused"] == nil && time == nil)
+        if let time { model.pose.advance(by: time, settings: settings) }
+        return model
     }
 
     private func choice<Choice: RawRepresentable<String>>(_ flag: String) -> Choice? {

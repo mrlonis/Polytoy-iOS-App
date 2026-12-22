@@ -16,8 +16,8 @@ struct StageView: View {
                 assertionFailure("The stage could not load: \(error)")
             }
             content.add(scene.root)
-            updates = content.subscribe(to: SceneEvents.Update.self) { _ in
-                scene.update(model)
+            updates = content.subscribe(to: SceneEvents.Update.self) { event in
+                scene.update(model, seconds: event.deltaTime)
             }
         } placeholder: {
             ProgressView()
@@ -31,12 +31,13 @@ struct StageView: View {
                 .contentShape(.rect)
                 .gesture(FingerPan(fingers: 1) { model.pose.roll($0) })
         }
-        .overlay(alignment: .topLeading) {
-            Text(model.settings.shape.name)
-                .font(.title2.bold())
-                .foregroundStyle(Palette.ink)
-                .padding(.leading, 18)
-                .padding(.top, 14)
+        .overlay(alignment: .top) { StageHeader(model: model) }
+        .overlay(alignment: .bottomLeading) {
+            Text("Drag to turn it. Pinch to zoom.")
+                .font(.subheadline)
+                .foregroundStyle(Palette.soft)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 12)
                 .allowsHitTesting(false)
         }
         .background { StageBackground() }

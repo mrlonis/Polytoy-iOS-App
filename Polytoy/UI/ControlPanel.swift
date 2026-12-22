@@ -36,6 +36,20 @@ struct ControlPanel: View {
                         }
                     }
                 }
+                section("Motion (stack them)") {
+                    FlowLayout {
+                        ForEach(Motion.allCases, id: \.self) { motion in
+                            Chip(
+                                title: motion.name,
+                                isOn: model.settings.motions.contains(motion),
+                                style: .magenta
+                            ) {
+                                model.settings.motions.formSymmetricDifference([motion])
+                            }
+                        }
+                    }
+                    SliderRow(title: "Speed", value: $model.settings.speed, range: Settings.speedRange)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18)

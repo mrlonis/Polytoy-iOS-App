@@ -7,6 +7,10 @@ nonisolated struct Settings: Equatable {
     var color = Swatch.teal.hex
     var finish = Finish.plastic
     var texture = Texture.none
+    var motions: Set<Motion> = []
+    var speed = 1.0
+
+    static let speedRange = 0.1...3.0
 }
 
 nonisolated enum ToyShape: String, CaseIterable, Codable {
@@ -42,4 +46,10 @@ nonisolated enum Texture: String, CaseIterable, Codable {
     case none, checker, stripes, marble, hammered
 
     var name: String { rawValue.capitalized }
+}
+
+nonisolated enum Motion: String, CaseIterable, Codable {
+    case spin, tumble, bounce, breathe, light
+
+    var name: String { self == .light ? "Orbit the light" : rawValue.capitalized }
 }

@@ -26,7 +26,6 @@ final class StageScene {
 
         key.light = DirectionalLightComponent(color: .white, intensity: 4200)
         rim.light = DirectionalLightComponent(color: UIColor(hex: 0xFF6FD8), intensity: 1300)
-        key.look(at: .zero, from: [2.5, 3.5, 4], relativeTo: nil)
         rim.look(at: .zero, from: [-4, -1, -3], relativeTo: nil)
 
         let environment = try await StudioEnvironment.load()
@@ -45,13 +44,19 @@ final class StageScene {
     }
 
     /// Runs once per rendered frame.
-    func update(_ model: PlaygroundModel) {
+    func update(_ model: PlaygroundModel, seconds: Double) {
+        model.tick(seconds)
         if shown != model.settings {
             show(model.settings)
             shown = model.settings
         }
-        holder.orientation = model.pose.view
-        camera.position.z = 7.4 / model.pose.zoom / min(1, aspect * 1.05)
+        let pose = model.pose
+        holder.orientation = pose.orientation
+        holder.position.y = pose.height(model.settings)
+        holder.scale = .init(repeating: pose.scale(model.settings))
+        let swing = simd_quatf(angle: pose.lightAngle(model.settings), axis: [0, 1, 0])
+        key.look(at: .zero, from: swing.act([2.5, 3.5, 4]), relativeTo: nil)
+        camera.position.z = 7.4 / pose.zoom / min(1, aspect * 1.05)
     }
 
     // MARK: Applying the controls
